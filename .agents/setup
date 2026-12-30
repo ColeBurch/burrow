@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Prepares a new Amp orb: installs Go and downloads the modules' dependencies.
+set -euo pipefail
+
+# Keep in step with go.work. Checksums are on https://go.dev/dl/.
+go_version=1.27.3
+go_sha256=65efbc80fdc1fa2cd2631cad5b481777a68e8725f34e89f50fc6ac714e379b40
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+if ! command -v go >/dev/null; then
+  tarball="$(mktemp)"
+  trap 'rm -f "$tarball"' EXIT
+  curl -fsSL --retry 3 -o "$tarball" "https://go.dev/dl/go${go_version}.linux-amd64.tar.gz"
+  echo "${go_sha256}  ${tarball}" | sha256sum -c -
+  # Extracting over another version would leave a broken mix of both.
+  sudo rm -rf /usr/local/go
+  sudo tar -C /usr/local -xzf "$tarball"
+  sudo ln -sf /usr/local/go/bin/go /usr/local/go/bin/gofmt /usr/local/bin/
+fi
+
+go version
+go list -deps -test ./ai/... ./agent/... ./baseAgent/... ./mcp/... >/dev/null
